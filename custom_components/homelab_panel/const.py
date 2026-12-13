@@ -19,8 +19,8 @@ INVENTORY_KEY = f"{DOMAIN}_inventory"
 SOURCES: dict[str, tuple[str, ...]] = {
     # Proxmox VE (core proxmoxve, the custom one under proxmoxve_custom) and Proxmox Extended Sensors
     "proxmox": ("proxmoxve", "proxmoxve_custom", "proxmox_sensors"),
-    # Docker: Dockhand, Monitor Docker (YAML, entities only), Portainer
-    "docker": ("dockhand", "monitor_docker", "portainer"),
+    # Docker: Dockhand, Monitor Docker (YAML, entities only), Portainer, Arcane
+    "docker": ("dockhand", "monitor_docker", "portainer", "arcane"),
     # NAS: UGREEN (ugreen), Synology DSM, QNAP, Unraid (its GraphQL integration and its Management Agent); several NAS
     # are shown side by side
     "nas": ("ugreen", "synology_dsm", "qnap", "unraid", "unraid_management_agent"),
