@@ -213,21 +213,26 @@ const HOMELAB_ARCANE_KEYS = {
     container_state: "state",
     container_status: "_status",
     container_image: "_image",
+    container_healthy: "_healthy",
+    container_running: "_run",
     restart: "restart",
     image_update: "_update",
   },
 };
+// Arcane's switches (start / stop) have no translation key: one per container and per compose project
+const HOMELAB_ARCANE_SWITCH_MODELS = ["Container", "Compose project"];
 const HOMELAB_DOCKER_SOURCES = {
   dockhand: { env: "Environment", key: (e) => e.translation_key || `_${e.entity_id.split(".")[0]}` },
   portainer: { env: "Endpoint", key: (e, d) => HOMELAB_PORTAINER_KEYS[d?.model]?.[e.translation_key] },
   arcane: {
     env: "Environment",
-    key: (e, d) => HOMELAB_ARCANE_KEYS[d?.model]?.[e.translation_key] || (e.entity_id.startsWith("switch.") ? "_switch" : undefined),
+    key: (e, d) =>
+      HOMELAB_ARCANE_KEYS[d?.model]?.[e.translation_key] || (e.entity_id.startsWith("switch.") && HOMELAB_ARCANE_SWITCH_MODELS.includes(d?.model) ? "_switch" : undefined),
   },
 };
 
 /**
- * Dockhand environments and Portainer endpoints: [{ id, name, source, entities, stacks: [...], containers: [...] }],
+ * Dockhand and Arcane environments and Portainer endpoints (Arcane's compose projects as stacks): [{ id, name, source, entities, stacks: [...], containers: [...] }],
  * each stack and container { id, name, entities }. Null without the frontend registries.
  */
 export const homelabDockerEnvs = (hass) => {
@@ -258,7 +263,7 @@ export const homelabDockerEnvs = (hass) => {
     const env = d && envs.get(envOf(d, source));
     if (!env) continue;
     if (d.model === "Container") env.containers.push({ id, name: shortName(d), entities });
-    else if (/Stack$|^Compose project$/i.test(d.model || "")) env.stacks.push({ id, name: shortName(d), type: d.model, entities });
+    else if (/Stack$|^Compose project$/.test(d.model || "")) env.stacks.push({ id, name: shortName(d), type: d.model, entities });
   }
   const byName = (a, b) => a.name.localeCompare(b.name);
   const list = [...envs.values()].sort(byName);
@@ -341,11 +346,15 @@ export const homelabContainerStats = (hass, ct) => {
     const v = homelabState(hass, id);
     return v && v.state !== "unknown" && v.state !== "unavailable" ? v.state : null;
   };
-  const health = known(e.health) ?? st?.attributes?.health ?? null;
+  // Arcane: a binary sensor, on when healthy (only for a container with a health check)
+  const healthy = known(e._healthy);
+  const health = known(e.health) ?? st?.attributes?.health ?? (healthy === "on" ? "healthy" : healthy === "off" ? "unhealthy" : null);
   const update = homelabState(hass, e._update);
   // Without a state sensor, the switch tells running (on) from stopped (off)
   const sw = homelabState(hass, e._switch)?.state;
-  const state = st?.state ?? (sw === "on" ? "running" : sw === "off" ? "exited" : null);
+  // Without either, Arcane's running binary sensor does
+  const run = known(e._run);
+  const state = st?.state ?? (sw === "on" || run === "on" ? "running" : sw === "off" || run === "off" ? "exited" : null);
   return {
     state,
     cls: health === "unhealthy" ? "crit" : homelabDockerClass(state),
