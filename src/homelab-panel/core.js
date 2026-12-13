@@ -23,6 +23,7 @@ export const HOMELAB_PLATFORM_NAMES = {
   dockhand: "Dockhand",
   monitor_docker: "Monitor Docker",
   portainer: "Portainer",
+  arcane: "Arcane",
   ugreen: "UGREEN",
   synology_dsm: "Synology DSM",
   qnap: "QNAP",

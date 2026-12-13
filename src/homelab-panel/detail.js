@@ -189,9 +189,41 @@ const HOMELAB_PORTAINER_KEYS = {
     memory_limit: "_memory_limit",
   },
 };
+const HOMELAB_ARCANE_KEYS = {
+  Environment: {
+    containers_total: "containers",
+    containers_running: "_running",
+    containers_update_available: "_updates",
+    projects_total: "stacks",
+    images_total: "image_count",
+    volumes_total: "volume_count",
+    networks_total: "network_count",
+    docker_version: "host_docker_version",
+    host_cpu: "cpu_usage",
+    host_memory_percent: "memory_usage",
+    host_memory_used: "_memory_used",
+    host_memory_total: "_memory_total",
+  },
+  "Compose project": {
+    project_status: "status",
+    services_total: "containers_in_stack",
+    update_available: "stack_updates_available",
+  },
+  Container: {
+    container_state: "state",
+    container_status: "_status",
+    container_image: "_image",
+    restart: "restart",
+    image_update: "_update",
+  },
+};
 const HOMELAB_DOCKER_SOURCES = {
   dockhand: { env: "Environment", key: (e) => e.translation_key || `_${e.entity_id.split(".")[0]}` },
   portainer: { env: "Endpoint", key: (e, d) => HOMELAB_PORTAINER_KEYS[d?.model]?.[e.translation_key] },
+  arcane: {
+    env: "Environment",
+    key: (e, d) => HOMELAB_ARCANE_KEYS[d?.model]?.[e.translation_key] || (e.entity_id.startsWith("switch.") ? "_switch" : undefined),
+  },
 };
 
 /**
@@ -226,7 +258,7 @@ export const homelabDockerEnvs = (hass) => {
     const env = d && envs.get(envOf(d, source));
     if (!env) continue;
     if (d.model === "Container") env.containers.push({ id, name: shortName(d), entities });
-    else if (/Stack$/.test(d.model || "")) env.stacks.push({ id, name: shortName(d), type: d.model, entities });
+    else if (/Stack$|^Compose project$/i.test(d.model || "")) env.stacks.push({ id, name: shortName(d), type: d.model, entities });
   }
   const byName = (a, b) => a.name.localeCompare(b.name);
   const list = [...envs.values()].sort(byName);
@@ -262,8 +294,8 @@ export const homelabDockerStats = (hass, env) => {
   const num = (id) => homelabNum(hass, id);
   let cpu = num(e.cpu_usage);
   let mem = num(e.memory_usage);
-  let used = s(e.memory_usage)?.attributes?.memory_used_bytes ?? null;
-  let total = s(e.memory_usage)?.attributes?.memory_total_bytes ?? null;
+  let used = s(e.memory_usage)?.attributes?.memory_used_bytes ?? (e._memory_used ? homelabBytesFromState(s(e._memory_used)) : null);
+  let total = s(e.memory_usage)?.attributes?.memory_total_bytes ?? (e._memory_total ? homelabBytesFromState(s(e._memory_total)) : null);
   let cpuId = e.cpu_usage;
   let memId = e.memory_usage;
   if (env.source === "portainer") {
@@ -294,7 +326,7 @@ export const homelabDockerStats = (hass, env) => {
     memId,
     containers: num(e.containers),
     running: dockhand ? (a.running ?? null) : num(e._running),
-    updates: dockhand ? (known ? (a.pending_updates_total ?? a.pending_updates ?? 0) : null) : ups.length ? ups.filter((u) => u.state === "on").length : null,
+    updates: dockhand ? (known ? (a.pending_updates_total ?? a.pending_updates ?? 0) : null) : e._updates ? num(e._updates) : ups.length ? ups.filter((u) => u.state === "on").length : null,
     version: homelabValue(hass, e.host_docker_version) || homelabValue(hass, e.docker_version),
     platform: homelabValue(hass, e.host_platform) || [homelabValue(hass, e._os), homelabValue(hass, e._arch)].filter(Boolean).join(" ") || null,
     counts: { stacks: e.stacks, images: e.image_count, volumes: e.volume_count, networks: e.network_count },
